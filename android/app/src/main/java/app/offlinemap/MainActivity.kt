@@ -25,11 +25,19 @@ class MainActivity : ComponentActivity() {
             vm.onLocationPermissionResult()
         }
 
+    private var reportShown = false
+
     private val om: OrganicMaps get() = (application as OfflineMapApp).organicMaps
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val report = CrashReporter.pending(this)
+        if (report != null || (application as OfflineMapApp).initFailed) {
+            reportShown = true
+            CrashReporter.show(this, report ?: "Khởi tạo thất bại (không có chi tiết)") { recreate() }
+            return
+        }
         vm.startCore()
         setContent {
             val mode by vm.themeMode.collectAsState()
@@ -43,17 +51,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (reportShown) return
         setIntent(intent)
         handleGeoIntent(intent)
     }
 
     override fun onResume() {
         super.onResume()
+        if (reportShown) return
         // The core localises its strings through this context.
         if (om.arePlatformAndCoreInitialized()) OrganicMaps.nativeSetContext(this)
     }
 
     override fun onPause() {
+        if (reportShown) { super.onPause(); return }
         if (om.arePlatformAndCoreInitialized()) OrganicMaps.nativeSetContext(applicationContext)
         super.onPause()
     }

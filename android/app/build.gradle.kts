@@ -71,8 +71,8 @@ android {
         }
         release {
             signingConfig = signingConfigs["fixed"]
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false // tạm tắt R8 để loại trừ nguyên nhân crash do rút gọn (JNI)
+            isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

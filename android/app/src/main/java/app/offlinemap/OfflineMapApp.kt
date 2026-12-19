@@ -29,9 +29,23 @@ class OfflineMapApp : Application() {
     lateinit var organicMaps: OrganicMaps
         private set
 
+    var initFailed = false
+        private set
+
     override fun onCreate() {
         super.onCreate()
         instance = this
+        CrashReporter.install(this)
+        try {
+            setUp()
+        } catch (t: Throwable) {
+            // Lỗi ngay lúc khởi tạo: lưu lại, MainActivity sẽ hiển thị báo cáo thay vì chết im lặng.
+            CrashReporter.record(this, t)
+            initFailed = true
+        }
+    }
+
+    private fun setUp() {
         organicMaps = OrganicMaps(
             applicationContext,
             "web",
