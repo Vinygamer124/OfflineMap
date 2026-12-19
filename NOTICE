@@ -1,0 +1,8 @@
+Offline Map
+Copyright 2026 Offline Map contributors
+
+This product includes software developed by the CoMaps project (https://comaps.app,
+https://codeberg.org/comaps/comaps), itself a fork of Organic Maps and MAPS.ME, licensed under
+the Apache License 2.0. The map engine (rendering, search, routing, storage) is the CoMaps native
+core, fetched at build time and used unmodified. The Android user interface in android/app is new.
+Map data (c) OpenStreetMap contributors, ODbL.

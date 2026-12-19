@@ -1,0 +1,7 @@
+core/
+out/
+*.keystore
+!android/app/offlinemap-fallback.keystore
+.gradle/
+build/
+local.properties
