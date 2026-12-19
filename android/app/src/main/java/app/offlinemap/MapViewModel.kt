@@ -109,6 +109,9 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
     private var systemDark = false
     private var lastSearchTs = 0L
     private var searchJob: Job? = null
+    private var watchdog: Job? = null
+    private var lastVehicleStyle: Boolean? = null
+    private var posRecoverTries = 0
 
     // ------------------------------------------------------------------ boot
 
@@ -247,7 +250,20 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
                 val lh = om.locationHelper
                 if (newMode == LocationState.NOT_FOLLOW_NO_POSITION) {
                     if (lh.isActive) lh.stop()
+                    // Marker vị trí bị mất khi đang dùng bản đồ/đường: thử bật lại vài lần.
+                    if (hasLocationPermission() && RoutingController.get().let { it.isPlanning || it.isNavigating } &&
+                        posRecoverTries < 3
+                    ) {
+                        posRecoverTries++
+                        main.postDelayed({
+                            if (Map.isEngineCreated() && hasLocationPermission()) {
+                                LocationState.nativeStartPendingPositionMode()
+                                om.locationHelper.restartWithNewMode()
+                            }
+                        }, 500)
+                    }
                 } else if (hasLocationPermission()) {
+                    posRecoverTries = 0
                     lh.restartWithNewMode()
                 }
             }
@@ -411,7 +427,11 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             if (Map.isEngineCreated()) {
-                Framework.nativeSwitchToUsingVehicleStyle(rc.isVehicleNavigation)
+                val vehicle = rc.isVehicleNavigation
+                if (vehicle != lastVehicleStyle) {
+                    lastVehicleStyle = vehicle
+                    Framework.nativeSwitchToUsingVehicleStyle(vehicle)
+                }
             }
         }
     }
@@ -420,6 +440,7 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
         val rc = RoutingController.get()
         rc.prepare(om.locationHelper.myPosition, dest)
         closePlaceKeepRoute()
+        ensureRouteBuilds()
     }
 
     private fun closePlaceKeepRoute() {
@@ -431,8 +452,32 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setRouter(r: Router) {
-        RoutingController.get().setRouterType(r)
+        if (r == Router.Transit) return // không hỗ trợ offline
+        val rc = RoutingController.get()
+        if (rc.lastRouterType == r && (rc.isBuilding || rc.isBuilt)) return
+        rc.setRouterType(r)
         refreshRoute()
+        ensureRouteBuilds()
+    }
+
+    /**
+     * Đôi khi lõi bỏ qua yêu cầu dựng đường (engine/vị trí chưa sẵn sàng, đổi router giữa chừng) và
+     * panel kẹt ở "Đang tìm đường…". Nếu sau một lúc vẫn chưa dựng thì tự gọi lại, tối đa 4 lần.
+     */
+    private fun ensureRouteBuilds() {
+        watchdog?.cancel()
+        watchdog = scope.launch {
+            repeat(4) {
+                delay(800)
+                val rc = RoutingController.get()
+                val s = rc.startPoint
+                val e = rc.endPoint
+                if (rc.isNavigating || rc.isBuilding || rc.isBuilt || rc.isErrorEncountered) return@launch
+                if (!rc.isPlanning || s == null || e == null) return@launch
+                rc.prepare(s, e)
+                refreshRoute()
+            }
+        }
     }
 
     fun startNavigation() {

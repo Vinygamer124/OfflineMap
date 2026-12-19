@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsBike
 import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.DirectionsTransit
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Button
@@ -60,7 +59,6 @@ private val routers = listOf(
     Triple(Router.Vehicle, Icons.Filled.DirectionsCar, R.string.om_vehicle),
     Triple(Router.Pedestrian, Icons.Filled.DirectionsWalk, R.string.om_pedestrian),
     Triple(Router.Bicycle, Icons.Filled.DirectionsBike, R.string.om_bicycle),
-    Triple(Router.Transit, Icons.Filled.DirectionsTransit, R.string.om_transit),
 )
 
 @Composable
@@ -98,12 +96,13 @@ private fun PlanningPanel(vm: MapViewModel, route: RouteUi) {
                     IconButton(onClick = vm::cancelRoute) { Icon(Icons.Filled.Close, stringResource(R.string.om_close)) }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     routers.forEach { (r, icon, label) ->
                         FilterChip(
+                            modifier = Modifier.weight(1f),
                             selected = route.router == r,
                             onClick = { vm.setRouter(r) },
-                            label = { Text(stringResource(label)) },
+                            label = { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
                         )
                     }

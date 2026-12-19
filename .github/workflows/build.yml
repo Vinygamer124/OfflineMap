@@ -25,14 +25,41 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install Android SDK/NDK/CMake
+      - name: Cache Android NDK + CMake
+        id: sdkcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+            ${{ env.ANDROID_HOME }}/cmake/3.31.5
+          key: android-ndk28.2.13676358-cmake3.31.5
+
+      - name: Install Android SDK/NDK/CMake (only when not cached)
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.31.5" >/dev/null
+          PKGS="platforms;android-36 build-tools;36.0.0"
+          [ -d "$ANDROID_HOME/ndk/28.2.13676358" ] || PKGS="$PKGS ndk;28.2.13676358"
+          [ -d "$ANDROID_HOME/cmake/3.31.5" ] || PKGS="$PKGS cmake;3.31.5"
+          echo "sdkmanager: $PKGS"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" $PKGS >/dev/null
 
       - name: Tools for the core configure script
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3 gettext ninja-build
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3 gettext ninja-build ccache
+
+      - name: Cache CoMaps core checkout
+        uses: actions/cache@v4
+        with:
+          path: core
+          key: core-${{ hashFiles('UPSTREAM_REF') }}
+
+      - name: Cache ccache (native C++ objects)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ hashFiles('UPSTREAM_REF') }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ hashFiles('UPSTREAM_REF') }}-
+            ccache-
 
       - name: Fetch CoMaps core + apply Offline Map
         run: bash ./scripts/prepare.sh
@@ -61,13 +88,23 @@ jobs:
       - name: Build release APK (arm64-v8a)
         working-directory: core/android
         env:
+          CCACHE_DIR: /home/runner/.cache/ccache
+          CCACHE_MAXSIZE: 3G
+          CCACHE_COMPRESS: "1"
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "1"
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
           OM_KEYSTORE_PASSWORD: ${{ secrets.OM_KEYSTORE_PASSWORD }}
           OM_KEY_ALIAS: ${{ secrets.OM_KEY_ALIAS }}
           OM_KEY_PASSWORD: ${{ secrets.OM_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           set -o pipefail
+          export CCACHE_DIR="$HOME/.cache/ccache"
+          ccache -z
           ./gradlew :app:assembleRelease -Parm64 --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          ccache -s
 
       - name: Show root cause on failure
         if: failure()
