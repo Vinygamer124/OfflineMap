@@ -129,7 +129,7 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
         SearchEngine.INSTANCE.addListener(searchListener)
         RoutingController.get().attach(routeContainer)
         om.locationHelper.addListener(locationListener)
-        _locMode.value = LocationState.getMode()
+        // Engine chưa tạo nên chưa gọi LocationState.getMode(); modeListener sẽ cập nhật sau.
         applyTheme()
         downloadBaseMapsIfNeeded()
     }
@@ -169,7 +169,6 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
     private fun finishBoot() {
         Framework.nativeReloadWorldMaps()
         _boot.value = Boot.Ready
-        if (hasLocationPermission()) LocationState.nativeStartPendingPositionMode()
     }
 
     // ------------------------------------------------------------------ theme
@@ -206,7 +205,18 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Called by the map view once the renderer is ready. */
-    fun onRenderingReady() = main.post { applyTheme() }
+    fun onRenderingReady() = main.post {
+        applyTheme()
+        if (Map.isEngineCreated()) {
+            _locMode.value = LocationState.getMode()
+            if (hasLocationPermission() && !startedPending) {
+                startedPending = true
+                LocationState.nativeStartPendingPositionMode()
+            }
+        }
+    }
+
+    private var startedPending = false
 
     // ------------------------------------------------------------------ location
 
@@ -215,6 +225,7 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     fun onLocationPermissionResult() {
+        if (!Map.isEngineCreated()) return
         if (hasLocationPermission()) {
             LocationState.nativeStartPendingPositionMode()
             om.locationHelper.restartWithNewMode()
@@ -224,7 +235,7 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onLocationButton(): Boolean {
-        if (!hasLocationPermission()) return false
+        if (!hasLocationPermission() || !Map.isEngineCreated()) return false
         LocationState.nativeSwitchToNextMode()
         return true
     }
