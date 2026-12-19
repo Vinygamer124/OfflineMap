@@ -35,7 +35,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq python3 gettext ninja-build
 
       - name: Fetch CoMaps core + apply Offline Map
-        run: ./scripts/prepare.sh
+        run: bash ./scripts/prepare.sh
 
       - name: Restore signing key (fixed signature)
         env:
