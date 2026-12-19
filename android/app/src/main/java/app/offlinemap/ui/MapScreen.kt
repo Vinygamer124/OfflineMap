@@ -157,7 +157,7 @@ private fun MapSurface(vm: MapViewModel) {
                 mapView,
                 app.organicMaps.locationHelper,
                 object : MapRenderingListener {
-                    override fun onRenderingInitializationFinished() = vm.onRenderingReady()
+                    override fun onRenderingInitializationFinished() { vm.onRenderingReady() }
                 },
                 null,
                 false,
