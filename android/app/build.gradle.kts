@@ -119,3 +119,16 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.android.material) // only for the XML base theme
 }
+
+// ---- Workaround: the core's configure script ("Generating Serbian Latin strings") writes an empty
+// res/values-b+sr+Latn/strings.xml when values-sr is missing (we replace the upstream app module).
+// An empty XML file breaks resource merging ("Premature end of file"), so drop empty XML files first.
+afterEvaluate {
+    tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Resources") }.configureEach {
+        doFirst {
+            fileTree("src/main/res") { include("**/*.xml") }
+                .filter { it.length() == 0L }
+                .forEach { println("Removing empty resource file: $it"); it.delete() }
+        }
+    }
+}

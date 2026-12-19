@@ -66,7 +66,14 @@ jobs:
           OM_KEY_PASSWORD: ${{ secrets.OM_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease -Parm64 --no-daemon --stacktrace
+          set -o pipefail
+          ./gradlew :app:assembleRelease -Parm64 --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Show root cause on failure
+        if: failure()
+        run: |
+          echo "=== Root cause lines ==="
+          grep -nE "Caused by|AAPT|aapt2|error:|Error:|Duplicate|resource .* not found|Android resource" "$RUNNER_TEMP/gradle.log" | head -60 || true
 
       - name: Collect APK
         run: |
