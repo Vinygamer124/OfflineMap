@@ -416,6 +416,15 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
                 rc.isPlanning -> Phase.Planning
                 else -> Phase.None
             }
+            if (phase == Phase.None && _route.value.phase != Phase.None) {
+                // Route vừa đóng: ép áp lại style và đẩy lại vị trí để chấm định vị không bị mất.
+                lastVehicleStyle = null
+                main.postDelayed({
+                    if (Map.isEngineCreated() && hasLocationPermission() &&
+                        _locMode.value != LocationState.NOT_FOLLOW_NO_POSITION
+                    ) om.locationHelper.restartWithNewMode()
+                }, 300)
+            }
             _route.update {
                 it.copy(
                     phase = phase,
@@ -454,28 +463,40 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
     fun setRouter(r: Router) {
         if (r == Router.Transit) return // không hỗ trợ offline
         val rc = RoutingController.get()
-        if (rc.lastRouterType == r && (rc.isBuilding || rc.isBuilt)) return
+        val current = rc.lastRouterType ?: _route.value.router
+        if (current == r) {
+            // Bấm lại đúng phương tiện đang chọn: chỉ có tác dụng khi đang kẹt ở "Đang tìm đường…".
+            if (!rc.isBuilding && !rc.isBuilt && !rc.isNavigating) forceRebuild(r)
+            return
+        }
         rc.setRouterType(r)
         refreshRoute()
         ensureRouteBuilds()
     }
 
+    /** Làm giống thao tác thủ công: đổi sang phương tiện khác rồi đổi lại để lõi dựng đường. */
+    private fun forceRebuild(r: Router) {
+        val rc = RoutingController.get()
+        if (rc.startPoint == null || rc.endPoint == null) return
+        val other = if (r == Router.Vehicle) Router.Pedestrian else Router.Vehicle
+        rc.setRouterType(other)
+        rc.setRouterType(r)
+        refreshRoute()
+    }
+
     /**
-     * Đôi khi lõi bỏ qua yêu cầu dựng đường (engine/vị trí chưa sẵn sàng, đổi router giữa chừng) và
-     * panel kẹt ở "Đang tìm đường…". Nếu sau một lúc vẫn chưa dựng thì tự gọi lại, tối đa 4 lần.
+     * Đôi khi lõi bỏ qua yêu cầu dựng đường và panel kẹt ở "Đang tìm đường…". Nếu sau một lúc vẫn chưa
+     * dựng thì tự đổi-phương-tiện-rồi-đổi-lại (cách làm thủ công đã chạy được), tối đa 4 lần.
      */
     private fun ensureRouteBuilds() {
         watchdog?.cancel()
         watchdog = scope.launch {
             repeat(4) {
-                delay(800)
+                delay(600)
                 val rc = RoutingController.get()
-                val s = rc.startPoint
-                val e = rc.endPoint
                 if (rc.isNavigating || rc.isBuilding || rc.isBuilt || rc.isErrorEncountered) return@launch
-                if (!rc.isPlanning || s == null || e == null) return@launch
-                rc.prepare(s, e)
-                refreshRoute()
+                if (!rc.isPlanning || rc.startPoint == null || rc.endPoint == null) return@launch
+                forceRebuild(rc.lastRouterType ?: _route.value.router)
             }
         }
     }
