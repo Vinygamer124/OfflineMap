@@ -28,6 +28,11 @@ cp -r "$ROOT/android/app" "$CORE/android/app"
 for f in settings.gradle.kts build.gradle.kts gradle.properties; do
   cp "$ROOT/android/$f" "$CORE/android/$f"
 done
+echo ">> Adding offline tile export (JNI)"
+CPP="$CORE/android/sdk/src/main/cpp"
+cp "$ROOT/native/OfflineTiles.cpp" "$CPP/app/organicmaps/sdk/OfflineTiles.cpp"
+# checkout -f ở trên đã trả CMakeLists về bản gốc nên chạy lại không bị thêm hai lần.
+printf '\ntarget_sources(${PROJECT_NAME} PRIVATE app/organicmaps/sdk/OfflineTiles.cpp)\n' >> "$CPP/CMakeLists.txt"
 echo ">> Applying Apple-like map colors"
 python3 "$ROOT/style/apple_style.py" "$CORE"
 (cd "$CORE" && bash tools/unix/generate_drules.sh)

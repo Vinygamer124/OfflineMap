@@ -6,3 +6,6 @@
 -keep @androidx.annotation.Keep class * { *; }
 -keepclassmembers class * { @androidx.annotation.Keep *; }
 -dontwarn java.lang.reflect.AnnotatedType
+
+# Gọi từ JNI theo tên.
+-keep class app.offlinemap.tiles.TileNative { *; }

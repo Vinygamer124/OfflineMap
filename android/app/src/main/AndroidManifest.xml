@@ -50,6 +50,13 @@
             android:exported="false"
             android:foregroundServiceType="location"/>
 
+        <!-- Ô bản đồ offline cho Device Linking; TileProvider tự kiểm tra package gọi. -->
+        <provider
+            android:name=".tiles.TileProvider"
+            android:authorities="${applicationId}.tiles"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider"/>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"
