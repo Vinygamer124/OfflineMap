@@ -30,6 +30,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -153,8 +155,8 @@ private fun PlanningPanel(vm: MapViewModel, route: RouteUi) {
 
 @Composable
 private fun NavigationPanels(vm: MapViewModel, route: RouteUi) {
-    val ctx = LocalContext.current
-    val info: RoutingInfo? = route.info
+    val nav by vm.nav.collectAsState()
+    val info = nav
     Box(Modifier.fillMaxSize()) {
         // Turn banner
         if (info != null) {
@@ -167,11 +169,11 @@ private fun NavigationPanels(vm: MapViewModel, route: RouteUi) {
                 shadowElevation = 8.dp,
             ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    val res = info.carDirection?.turnRes ?: 0
+                    val res = info.turnRes
                     if (res != 0) Image(painterResource(res), null, Modifier.size(48.dp))
                     Column {
-                        Text(info.distToTurn.toString(ctx), style = MaterialTheme.typography.headlineMedium)
-                        val street = info.nextStreet.orEmpty()
+                        Text(info.distToTurn, style = MaterialTheme.typography.headlineMedium)
+                        val street = info.street
                         if (street.isNotBlank()) Text(street, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -192,8 +194,8 @@ private fun NavigationPanels(vm: MapViewModel, route: RouteUi) {
             ) {
                 Column(Modifier.weight(1f)) {
                     if (info != null) {
-                        Text(formatDuration(info.totalTimeInSeconds), style = MaterialTheme.typography.titleLarge)
-                        Text(info.distToTarget.toString(ctx), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(formatDuration(info.timeSeconds), style = MaterialTheme.typography.titleLarge)
+                        Text(info.distToTarget, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Button(

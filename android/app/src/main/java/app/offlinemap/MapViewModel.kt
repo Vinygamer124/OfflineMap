@@ -70,6 +70,15 @@ data class RouteUi(
     val needStart: Boolean = false,
 )
 
+/** Chỉ những gì bảng dẫn đường hiển thị: giá trị không đổi thì Compose không vẽ lại. */
+data class NavUi(
+    val turnRes: Int,
+    val distToTurn: String,
+    val street: String,
+    val timeSeconds: Int,
+    val distToTarget: String,
+)
+
 class MapViewModel(app: Application) : AndroidViewModel(app) {
 
     private val ctx: Context get() = getApplication<Application>()
@@ -89,6 +98,9 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _route = MutableStateFlow(RouteUi())
     val route: StateFlow<RouteUi> = _route.asStateFlow()
+
+    private val _nav = MutableStateFlow<NavUi?>(null)
+    val nav: StateFlow<NavUi?> = _nav.asStateFlow()
 
     private val _locMode = MutableStateFlow(LocationState.NOT_FOLLOW_NO_POSITION)
     val locationMode: StateFlow<Int> = _locMode.asStateFlow()
@@ -429,12 +441,13 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
                 it.copy(
                     phase = phase,
                     router = rc.lastRouterType ?: it.router,
-                    info = rc.cachedRoutingInfo ?: it.info.takeIf { _ -> phase == Phase.Navigating },
+                    info = rc.cachedRoutingInfo,
                     start = rc.startPoint,
                     end = rc.endPoint,
                     needStart = phase == Phase.Planning && rc.startPoint == null,
                 )
             }
+            if (phase == Phase.Navigating) rc.cachedRoutingInfo?.let(::publishNav) else _nav.value = null
             if (Map.isEngineCreated()) {
                 val vehicle = rc.isVehicleNavigation
                 if (vehicle != lastVehicleStyle) {
@@ -527,7 +540,19 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val info = Framework.nativeGetRouteFollowingInfo() ?: return
-        _route.update { it.copy(info = info, phase = Phase.Navigating) }
+        publishNav(info)
+        if (_route.value.phase != Phase.Navigating) _route.update { it.copy(phase = Phase.Navigating) }
+    }
+
+    private fun publishNav(info: RoutingInfo) {
+        // Làm tròn thời gian theo phút (đúng như cách hiển thị) để tránh vẽ lại mỗi giây.
+        _nav.value = NavUi(
+            turnRes = info.carDirection?.turnRes ?: 0,
+            distToTurn = info.distToTurn.toString(ctx),
+            street = info.nextStreet.orEmpty(),
+            timeSeconds = (info.totalTimeInSeconds + 30) / 60 * 60,
+            distToTarget = info.distToTarget.toString(ctx),
+        )
     }
 
     override fun onCleared() {

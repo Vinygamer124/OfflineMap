@@ -28,5 +28,9 @@ cp -r "$ROOT/android/app" "$CORE/android/app"
 for f in settings.gradle.kts build.gradle.kts gradle.properties; do
   cp "$ROOT/android/$f" "$CORE/android/$f"
 done
+echo ">> Applying Apple-like map colors"
+python3 "$ROOT/style/apple_style.py" "$CORE"
+(cd "$CORE" && bash tools/unix/generate_drules.sh)
+
 # Faster, smaller native build: the core is only built for the ABIs we pass with -P (see CI).
 echo ">> Ready: $CORE/android"

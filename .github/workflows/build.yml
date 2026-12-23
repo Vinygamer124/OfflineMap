@@ -44,7 +44,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" $PKGS >/dev/null
 
       - name: Tools for the core configure script
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3 gettext ninja-build ccache
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3 python3-protobuf gettext ninja-build ccache
 
       - name: Cache CoMaps core checkout
         uses: actions/cache@v4
